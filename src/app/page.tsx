@@ -1,103 +1,64 @@
-import Image from "next/image";
+import { headers } from "next/headers";
+import Link from "next/link";
 
-export default function Home() {
+async function getJSON<T>(path: string) {
+  const h = headers();
+  const proto = h.get("x-forwarded-proto") ?? "http";
+  const host  = h.get("host") ?? "localhost:3000";
+  const r = await fetch(`${proto}://${host}${path}`, { cache: "no-store" });
+  if (!r.ok) throw new Error(`GET ${path} -> ${r.status}`);
+  return r.json() as Promise<T>;
+}
+
+export default async function Home() {
+  const [{ stories }, { weather }, { threads }] = await Promise.all([
+    getJSON<{ stories: Array<{ id:number; title:string; url?:string; by:string; score:number }> }>("/api/hn"),
+    getJSON<{ weather: { temperature: number; windspeed: number } }>("/api/weather"),
+    getJSON<{ threads: Array<{ no:number; sub:string; replies:number; time:number; url:string }> }>("/api/vichan?limit=5")
+      .catch(() => ({ threads: [] }))
+  ]);
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <main className="mx-auto max-w-5xl p-6 grid gap-6 md:grid-cols-3">
+      <section className="rounded-2xl border p-4">
+        <h2 className="text-xl font-semibold mb-2">Weather</h2>
+        <div className="text-4xl font-bold">{Math.round(weather.temperature)}°C</div>
+        <div>Wind {Math.round(weather.windspeed)} km/h</div>
+      </section>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+      <section className="md:col-span-2 rounded-2xl border p-4">
+        <h2 className="text-xl font-semibold mb-2">Hacker News</h2>
+        <ul className="space-y-2">
+          {stories.map(s => (
+            <li key={s.id} className="flex items-start gap-2">
+              <span className="shrink-0 mt-1 text-sm opacity-60">{s.score}</span>
+              <div>
+                <Link href={s.url ?? `https://news.ycombinator.com/item?id=${s.id}`} className="hover:underline">
+                  {s.title}
+                </Link>
+                <div className="text-sm opacity-70">by {s.by}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="md:col-span-3 rounded-2xl border p-4">
+        <h2 className="text-xl font-semibold mb-2">Lainchan</h2>
+        <div className="grid md:grid-cols-3 gap-3">
+          {threads.map(t => (
+            <article key={t.no} className="rounded-xl border p-3">
+              <a href={t.url} target="_blank" rel="noreferrer" className="font-medium hover:underline">
+                {t.sub}
+              </a>
+              <div className="text-sm opacity-70">{t.replies} replies</div>
+            </article>
+          ))}
+          {threads.length === 0 && (
+            <div className="text-sm opacity-70">No threads. Check VICHAN_BASE and VICHAN_BOARD.</div>
+          )}
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+      </section>
+    </main>
   );
 }
